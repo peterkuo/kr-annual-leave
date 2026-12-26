@@ -43,9 +43,25 @@ node tools/preview.mjs
 
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
 
-- 儲存庫：`peterkuo/kr-annual-leave`（Public）
+- 儲存庫：`peterkuo/kr-annual-leave`（Public，待冷卻後建立）
 - 分支與 Pages 來源：`main` 根目錄 `/`
 - 正式網址：`https://peterkuo.github.io/kr-annual-leave/`
+- **目前狀態（2026-12-26）**：
+  - 本機 `main` 分支已完成乾淨提交（`v001 · Beta`）。
+  - 執行 `gh repo create peterkuo/kr-annual-leave` 時觸發 GitHub `createRepository` 速率限制（`You have created too many repositories, too quickly`），已透過 `webapp-kit/tools/gh-throttle.mjs` 記錄 3600 秒冷卻至 `2026-12-26T08:42:47.589Z`（台灣時間 16:42:47）。
+  - `catalog.mjs --add` 因 `@catalog` 鎖當時正被 `node 13448` 持有而逾時未寫入，待後續補登。
+
+### 冷卻解除後一鍵補推與上架指令（PowerShell）
+
+```powershell
+Set-Location C:\projects\webApp\kr-annual-leave
+node ..\webapp-kit\tools\gh-throttle.mjs status
+node ..\webapp-kit\tools\gh-throttle.mjs acquire --wait 120 --owner kr-annual-leave-dev
+gh repo create peterkuo/kr-annual-leave --public --description "Korea Annual Leave & Cash-Out Calc (KR Labor Standards Act Art. 60) - 100% offline" --homepage "https://peterkuo.github.io/kr-annual-leave/" --source=. --remote=origin --push
+gh api repos/peterkuo/kr-annual-leave/pages -X POST -f "source[branch]=main" -f "source[path]=/"
+node ..\webapp-kit\tools\publish-app.mjs kr-annual-leave --publish --queue
+node ..\webapp-kit\tools\catalog.mjs --add kr-annual-leave "Korea Annual Leave Calc"
+```
 
 ## 已測項目與結果、實機待測項目
 
