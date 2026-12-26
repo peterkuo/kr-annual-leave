@@ -76,3 +76,11 @@ node ..\webapp-kit\tools\catalog.mjs --add kr-annual-leave "Korea Annual Leave C
 ## 已知限制與下一步
 
 - Beta 期未實作 18 語系 UI（僅 `ko`＋`en`），且假設 5 人以上事業場與 80% 以上出勤率／1 年未滿全勤，未另做「출근율 80% 미만」或「연차 사용촉진제도」細項分支，已於結果區及「？」說明頁清楚揭露免責聲明。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T09:30:43.857Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/kr-annual-leave（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/kr-annual-leave/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs kr-annual-leave --sync --queue` 投遞至 `webApps` 待合批收錄。
