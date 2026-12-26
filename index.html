@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Korea Annual Leave & Cash-Out Calculator (근로기준법 제60조 연차 일수·미사용 수당 계산기) — compare join-date vs fiscal-year methods 100% offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Korea Annual Leave Calc — 연차 일수·미사용 수당 계산기">
+  <meta property="og:description" content="Compare Korean statutory join-date vs fiscal-year annual leave and estimate unused leave cash-out locally and offline.">
+  <title>Korea Annual Leave Calc</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="title-group">
+        <strong data-text="appTitle">Korea Annual Leave Calc</strong>
+        <small id="versionLine" dir="ltr"><span id="version">v001</span> · Beta <span class="author-by">by TaiOne</span></small>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <section class="card hero-card" aria-label="Calculation summary">
+      <div class="hero-top">
+        <span class="region-pill" data-text="regionBadge">KR · Labor Standards Act Art. 60</span>
+        <span id="tenureBadge" class="tenure-pill"></span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <span class="kpi-label" data-text="heroRemainingLabel">Remaining This Cycle</span>
+          <output id="remainingDays" class="kpi-value" dir="ltr">0d</output>
+          <span id="remainingSub" class="kpi-sub"></span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-label" data-text="heroCashOutLabel">Est. Unused Cash-Out</span>
+          <output id="cashOutAmount" class="kpi-value" dir="ltr">—</output>
+          <span id="cashOutSub" class="kpi-sub"></span>
+        </div>
+      </div>
+
+      <div class="compare-grid">
+        <div id="joinCompareBox" class="compare-box">
+          <div class="compare-title" data-text="joinCardTitle">Join-Date Method (Statutory)</div>
+          <div class="compare-metrics">
+            <span><small data-text="cycleLabel">Current cycle</small> <strong id="joinCycleDays" dir="ltr">0d</strong></span>
+            <span><small data-text="cumulativeLabel">Cumulative</small> <strong id="joinTotalDays" dir="ltr">0d</strong></span>
+          </div>
+        </div>
+        <div id="fiscalCompareBox" class="compare-box">
+          <div id="fiscalCardTitle" class="compare-title">Fiscal-Year Method (1/1)</div>
+          <div class="compare-metrics">
+            <span><small data-text="cycleLabel">Current cycle</small> <strong id="fiscalCycleDays" dir="ltr">0d</strong></span>
+            <span><small data-text="cumulativeLabel">Cumulative</small> <strong id="fiscalTotalDays" dir="ltr">0d</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <p id="compareCallout" class="callout"></p>
+
+      <div class="action-row">
+        <button id="shareBtn" type="button" class="btn-primary">
+          <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span data-text="shareBtn">Copy Summary</span>
+        </button>
+        <button id="sampleBtn" type="button" class="btn-secondary" data-text="sampleBtn">Load Sample</button>
+        <button id="resetBtn" type="button" class="btn-neutral" data-text="resetBtn">Reset</button>
+      </div>
+    </section>
+
+    <section class="card input-card" aria-label="Inputs">
+      <div class="field-row two-col">
+        <label class="field">
+          <span data-text="joinDateLabel">Join Date</span>
+          <input id="joinDate" type="date">
+        </label>
+        <label class="field">
+          <span data-text="refDateLabel">Reference / Exit Date</span>
+          <input id="refDate" type="date">
+        </label>
+      </div>
+
+      <p id="dateError" class="error-banner" role="alert" hidden></p>
+
+      <div class="field-row two-col">
+        <div class="field">
+          <label for="usedDays" data-text="usedDaysLabel">Used Days (This Cycle)</label>
+          <div class="stepper-wrap">
+            <button id="usedMinus" type="button" class="stepper-btn" aria-label="−0.5">−0.5</button>
+            <input id="usedDays" type="number" min="0" max="365" step="0.5" inputmode="decimal" value="0">
+            <button id="usedPlus" type="button" class="stepper-btn" aria-label="+0.5">+0.5</button>
+          </div>
+        </div>
+        <label class="field">
+          <span data-text="dailyWageLabel">Daily Ordinary Wage (KRW)</span>
+          <input id="dailyWage" type="number" min="0" step="1000" inputmode="numeric" placeholder="100000">
+        </label>
+      </div>
+
+      <details id="wageHelper" class="sub-panel">
+        <summary data-text="wageHelperSummary">Convert from hourly or monthly ordinary wage</summary>
+        <div class="wage-helper-grid">
+          <label class="field">
+            <span data-text="dailyHoursLabel">Contract Hours / Day</span>
+            <input id="dailyHours" type="number" min="1" max="12" step="0.5" inputmode="decimal" value="8">
+          </label>
+          <label class="field">
+            <span data-text="hourlyWageLabel">Hourly Wage (KRW)</span>
+            <input id="hourlyWage" type="number" min="0" step="100" inputmode="numeric" placeholder="12500">
+          </label>
+          <button id="applyHourlyBtn" type="button" class="btn-secondary" data-text="applyHourlyBtn">Apply Hourly × Hours</button>
+          <label class="field">
+            <span data-text="monthlyWageLabel">Monthly Ordinary Wage (KRW)</span>
+            <input id="monthlyWage" type="number" min="0" step="10000" inputmode="numeric" placeholder="3000000">
+          </label>
+          <button id="applyMonthlyBtn" type="button" class="btn-secondary" data-text="applyMonthlyBtn">Apply Monthly ÷ 209 × Hours</button>
+        </div>
+      </details>
+
+      <div class="field-row two-col">
+        <div class="field">
+          <span data-text="basisLabel">Cash-Out Basis</span>
+          <div class="segmented" role="group" aria-label="Cash-Out Basis">
+            <button id="basisJoin" type="button" aria-pressed="true" data-text="basisJoin">Join-Date</button>
+            <button id="basisFiscal" type="button" aria-pressed="false" data-text="basisFiscal">Fiscal-Year</button>
+          </div>
+        </div>
+        <label class="field">
+          <span data-text="fiscalStartLabel">Fiscal Year Start</span>
+          <select id="fiscalStart">
+            <option value="1" data-text="month1">Jan 1 (Standard)</option>
+            <option value="3" data-text="month3">Mar 1</option>
+            <option value="4" data-text="month4">Apr 1</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <details id="schedulePanel" class="card schedule-card">
+      <summary data-text="scheduleSummary">Accrual Timeline (Join-Date vs Fiscal-Year)</summary>
+      <div class="table-wrap">
+        <table class="schedule-table">
+          <thead>
+            <tr>
+              <th data-text="colPeriod">Stage</th>
+              <th data-text="colJoin">Join-Date</th>
+              <th data-text="colFiscal">Fiscal-Year</th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+    </details>
+
+    <p class="legal-note" data-text="disclaimerMain"></p>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help &amp; Settings</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-setting">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+
+    <p class="region-note" data-text="guideRegionNote"></p>
+
+    <h3 data-text="guideBasisTitle">Method Comparison</h3>
+    <p id="guideBasisBody"></p>
+
+    <h3 data-text="guideDisclaimerTitle">Disclaimer &amp; Local Privacy</h3>
+    <p id="guideDisclaimerBody"></p>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="kr-annual-leave.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=kr-annual-leave&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="moreAppsLink" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">See TaiOne’s other apps ↗</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" hidden></button>
+  </div>
+</body>
+</html>
