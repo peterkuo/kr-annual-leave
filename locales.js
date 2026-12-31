@@ -109,7 +109,8 @@ const messages = {
     "guideBasisTitle": "계산 기준 안내",
     "guideBasisBody": "<strong>입사일 기준</strong>은 법정 원칙으로 1년 미만 매월 개근 시 1일(최대 11일), 1년 만근 시 15일, 이후 매 2년마다 1일 가산(최대 25일)됩니다. <strong>회계연도 기준</strong>은 중도 입사 시 첫 회계연도 시작일에 비례 연차(15일 × 재직일수/연간일수)와 잔여 월차를 부여하며, 퇴직 시 입사일 기준보다 적으면 차액을 정산해야 합니다.",
     "guideDisclaimerTitle": "면책 고지 및 개인정보 보호",
-    "guideDisclaimerBody": "본 계산기는 <strong>100% 본기(브라우저)에서만 동작</strong>하며 입력값은 외부로 전송되지 않습니다. 취업규칙, 연차 사용촉진제도, 비례 휴업·육아휴직, 세전/세후 공제에 따라 실제 지급액과 다를 수 있으므로 <strong>참고용 모의계산</strong>으로만 활용하시기 바랍니다."
+    "guideDisclaimerBody": "본 계산기는 <strong>100% 본기(브라우저)에서만 동작</strong>하며 입력값은 외부로 전송되지 않습니다. 취업규칙, 연차 사용촉진제도, 비례 휴업·육아휴직, 세전/세후 공제에 따라 실제 지급액과 다를 수 있으므로 <strong>참고용 모의계산</strong>으로만 활용하시기 바랍니다.",
+    "shareApp": "이 앱 공유하기"
   },
   "en": {
     "name": "English",
@@ -217,7 +218,8 @@ const messages = {
     "guideBasisTitle": "Method Comparison",
     "guideBasisBody": "The <strong>Join-Date method</strong> is the statutory baseline: 1 day per full month under 1 year (up to 11d), 15d after 1 year, plus +1d every 2 years up to 25d. The <strong>Fiscal-Year method</strong> grants pro-rata leave on the first Jan 1 (15 × days worked / year days) plus remaining Year-1 monthly days; on exit, if Join-Date cumulative is higher, the shortfall must be settled.",
     "guideDisclaimerTitle": "Disclaimer & Local Privacy",
-    "guideDisclaimerBody": "All calculations run <strong>100% locally in your browser</strong> with zero data upload. Actual entitlements may vary with company rules, leave promotion notices, or tax withholdings. <strong>For reference only — not formal legal, labor, or tax advice.</strong>"
+    "guideDisclaimerBody": "All calculations run <strong>100% locally in your browser</strong> with zero data upload. Actual entitlements may vary with company rules, leave promotion notices, or tax withholdings. <strong>For reference only — not formal legal, labor, or tax advice.</strong>",
+    "shareApp": "Share this app"
   }
 };
 
