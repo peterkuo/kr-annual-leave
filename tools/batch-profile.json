@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "KR-LSA-AMOUNT-001: Whole non-negative KRW daily ordinary wage accepting comma grouping and rejecting fractions/negatives",
+      "regional": true
+    },
+    "usedDaysField": {
+      "kind": "field",
+      "basis": "KR-ANNUAL-LEAVE-P2-001: Reject negative, >365, and >1-decimal usedDays and retract cashOutKRW cleanly",
+      "regional": true
+    },
+    "dateOrderField": {
+      "kind": "field",
+      "basis": "KR-LSA-DATE-ORDER-001: Reject refDate earlier than joinDate and recover cleanly",
+      "regional": true
+    },
+    "attendanceThreshold80Pct": {
+      "kind": "boundary",
+      "basis": "KR-LSA-ART60-ATTENDANCE-80: >=80% attendance grants statutory 15+ days; <80% reverts to monthly full-attendance count",
+      "regional": true
+    },
+    "longevityYear3AddOn": {
+      "kind": "boundary",
+      "basis": "KR-LSA-ART60-YR3-ADDON: +1 day added starting at 3 completed years",
+      "regional": true
+    },
+    "longevityYear21Cap": {
+      "kind": "boundary",
+      "basis": "KR-LSA-ART60-YR21-CAP: Longevity leave capped at 25 days starting at 21 completed years",
+      "regional": true
+    },
+    "fiscalProRataDenominator": {
+      "kind": "effectiveDenominator",
+      "basis": "KR-MOEL-PRORATA-DENOM-001: Fiscal-year daysInF0 denominator must stay >= 1; zero or negative rejected without substituting 1",
+      "regional": true
+    }
+  }
+}

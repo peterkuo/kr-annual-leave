@@ -90,7 +90,9 @@ function defaultState() {
     monthlyWage: '',
     dailyHours: '8',
     basis: 'join',
-    fiscalStartMonth: '1'
+    fiscalStartMonth: '1',
+    attendanceRatePct: '100',
+    lowAttendanceFullMonths: '11'
   };
 }
 
@@ -102,9 +104,12 @@ function loadSavedState() {
     if (!raw) return;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+    if (typeof parsed.schemaVersion === 'number' && parsed.schemaVersion > 1) return;
     const base = defaultState();
     for (const key of Object.keys(base)) {
+      if (key === 'schemaVersion') continue;
       if (typeof parsed[key] === 'string') base[key] = parsed[key];
+      else if (typeof parsed[key] === 'number' && Number.isFinite(parsed[key])) base[key] = String(parsed[key]);
     }
     if (base.basis !== 'fiscal') base.basis = 'join';
     if (!['1', '3', '4'].includes(base.fiscalStartMonth)) base.fiscalStartMonth = '1';
@@ -127,6 +132,8 @@ function syncInputsFromState() {
   el('monthlyWage').value = state.monthlyWage;
   el('dailyHours').value = state.dailyHours;
   el('fiscalStart').value = state.fiscalStartMonth;
+  if (el('attendanceRatePct')) el('attendanceRatePct').value = state.attendanceRatePct;
+  if (el('lowAttendanceFullMonths')) el('lowAttendanceFullMonths').value = state.lowAttendanceFullMonths;
   el('basisJoin').setAttribute('aria-pressed', state.basis === 'join' ? 'true' : 'false');
   el('basisFiscal').setAttribute('aria-pressed', state.basis === 'fiscal' ? 'true' : 'false');
   el('joinCompareBox').classList.toggle('is-active', state.basis === 'join');
@@ -147,6 +154,41 @@ function formatTpl(tpl, vars) {
 }
 
 let lastResult = null;
+const VALIDATED_FIELD_IDS = ['joinDate', 'refDate', 'usedDays', 'dailyWage', 'attendanceRatePct', 'lowAttendanceFullMonths'];
+
+function clearFieldInvalidFlags() {
+  for (const id of VALIDATED_FIELD_IDS) {
+    const node = el(id);
+    if (!node) continue;
+    node.removeAttribute('aria-invalid');
+    node.removeAttribute('aria-errormessage');
+  }
+}
+
+function resolveErrorMessage(res, t) {
+  switch (res.error) {
+    case 'refBeforeJoin': return t.errRefBeforeJoin;
+    case 'invalidUsedDays': return t.errInvalidUsedDays;
+    case 'invalidDailyWage': return t.errInvalidDailyWage;
+    case 'invalidAttendance': return t.errInvalidAttendance;
+    case 'invalidLowMonths': return t.errInvalidLowMonths;
+    case 'invalidDate': return t.errInvalidDate;
+    default: return t.errGenericInput || t.errInvalidDate;
+  }
+}
+
+function renderReviewBanner(reviewNotice, t) {
+  const banner = el('lawReviewBanner');
+  if (!banner) return;
+  if (reviewNotice && reviewNotice.due) {
+    const dueDate = KRAnnualLeaveCalc.LAW_META?.reviewDue || '';
+    banner.textContent = formatTpl(t.lawReviewBannerText, { due: dueDate });
+    banner.hidden = false;
+  } else {
+    banner.textContent = '';
+    banner.hidden = true;
+  }
+}
 
 function renderCalculation() {
   const lang = currentLang();
@@ -157,16 +199,28 @@ function renderCalculation() {
     usedDays: state.usedDays,
     dailyWage: state.dailyWage,
     basis: state.basis,
-    fiscalStartMonth: state.fiscalStartMonth
+    fiscalStartMonth: state.fiscalStartMonth,
+    attendanceRatePct: state.attendanceRatePct,
+    lowAttendanceFullMonths: state.lowAttendanceFullMonths
   });
-  lastResult = res;
+  lastResult = res.valid ? res : null;
 
+  renderReviewBanner(res.reviewNotice, t);
   el('fiscalCardTitle').textContent = formatTpl(t.fiscalCardTitle, { month: state.fiscalStartMonth });
 
   const errEl = el('dateError');
+  const shareBtn = el('shareBtn');
+  clearFieldInvalidFlags();
+
   if (!res.valid) {
-    errEl.textContent = res.error === 'refBeforeJoin' ? t.errRefBeforeJoin : t.errInvalidDate;
+    errEl.textContent = resolveErrorMessage(res, t);
     errEl.hidden = false;
+    const badField = res.errorField && VALIDATED_FIELD_IDS.includes(res.errorField) ? el(res.errorField) : null;
+    if (badField) {
+      badField.setAttribute('aria-invalid', 'true');
+      badField.setAttribute('aria-errormessage', 'dateError');
+    }
+    if (shareBtn) shareBtn.disabled = true;
     el('tenureBadge').textContent = '';
     el('remainingDays').textContent = '—';
     el('remainingSub').textContent = '';
@@ -183,10 +237,17 @@ function renderCalculation() {
   }
 
   errEl.hidden = true;
+  if (shareBtn) shareBtn.disabled = false;
   const { tenure, join, fiscal } = res;
-  el('tenureBadge').textContent = tenure.years < 1
-    ? formatTpl(t.tenureUnder1, { m: tenure.months, d: tenure.days })
-    : formatTpl(t.tenureOver1, { y: tenure.years, m: tenure.months, d: tenure.days });
+  if (tenure.years >= 1 && join.attendanceMet === false) {
+    el('tenureBadge').textContent = formatTpl(t.lowAttBadge, {
+      y: tenure.years, m: tenure.months, d: tenure.days, rate: res.attendanceRatePct
+    });
+  } else {
+    el('tenureBadge').textContent = tenure.years < 1
+      ? formatTpl(t.tenureUnder1, { m: tenure.months, d: tenure.days })
+      : formatTpl(t.tenureOver1, { y: tenure.years, m: tenure.months, d: tenure.days });
+  }
 
   el('remainingDays').textContent = fmtDays(res.remainingDays, t.daysUnit);
   el('remainingSub').textContent = res.overUsedDays > 0
@@ -333,15 +394,38 @@ function onFieldChange(field, value) {
 
 el('joinDate').addEventListener('input', e => onFieldChange('joinDate', e.target.value));
 el('refDate').addEventListener('input', e => onFieldChange('refDate', e.target.value));
-el('usedDays').addEventListener('input', e => onFieldChange('usedDays', e.target.value));
-el('dailyWage').addEventListener('input', e => onFieldChange('dailyWage', e.target.value));
+el('usedDays').addEventListener('input', e => {
+  const raw = e.target.validity?.badInput ? '__invalid__' : e.target.value;
+  onFieldChange('usedDays', raw);
+});
+el('dailyWage').addEventListener('input', e => {
+  const raw = e.target.validity?.badInput ? '__invalid__' : e.target.value;
+  onFieldChange('dailyWage', raw);
+});
 el('hourlyWage').addEventListener('input', e => { state.hourlyWage = e.target.value; saveState(); });
 el('monthlyWage').addEventListener('input', e => { state.monthlyWage = e.target.value; saveState(); });
 el('dailyHours').addEventListener('input', e => { state.dailyHours = e.target.value; saveState(); });
 el('fiscalStart').addEventListener('change', e => onFieldChange('fiscalStartMonth', e.target.value));
+if (el('attendanceRatePct')) {
+  el('attendanceRatePct').addEventListener('input', e => {
+    const raw = e.target.validity?.badInput ? '__invalid__' : e.target.value;
+    onFieldChange('attendanceRatePct', raw);
+  });
+}
+if (el('lowAttendanceFullMonths')) {
+  el('lowAttendanceFullMonths').addEventListener('input', e => {
+    const raw = e.target.validity?.badInput ? '__invalid__' : e.target.value;
+    onFieldChange('lowAttendanceFullMonths', raw);
+  });
+}
+
+function safeUsedBase(raw) {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? Math.min(365, n) : 0;
+}
 
 el('usedMinus').onclick = () => {
-  const cur = Math.max(0, Number(state.usedDays || 0));
+  const cur = safeUsedBase(state.usedDays);
   const next = Math.max(0, Math.round((cur - 0.5) * 10) / 10);
   state.usedDays = String(next);
   el('usedDays').value = state.usedDays;
@@ -350,7 +434,7 @@ el('usedMinus').onclick = () => {
 };
 
 el('usedPlus').onclick = () => {
-  const cur = Math.max(0, Number(state.usedDays || 0));
+  const cur = safeUsedBase(state.usedDays);
   const next = Math.min(365, Math.round((cur + 0.5) * 10) / 10);
   state.usedDays = String(next);
   el('usedDays').value = state.usedDays;
@@ -409,7 +493,9 @@ el('sampleBtn').onclick = () => {
     monthlyWage: '3135000',
     dailyHours: '8',
     basis: 'join',
-    fiscalStartMonth: '1'
+    fiscalStartMonth: '1',
+    attendanceRatePct: '100',
+    lowAttendanceFullMonths: '11'
   };
   syncInputsFromState();
   saveState();
@@ -464,23 +550,29 @@ el('shareBtn').onclick = async () => {
     }
   }
   try {
-    await navigator.clipboard.writeText(lines);
+    await copyWithSelection(lines);
     showToast(t.copiedToast);
   } catch {
     showToast(t.copyFailToast);
   }
 };
 
-// Apply URL hash parameters cleanly (non-PII calculation presets)
+// Apply URL hash parameters cleanly (non-PII calculation presets: supports legacy & calculator-kit v1 keys)
 function applyHashParams() {
   if (!location.hash || location.hash.length < 2) return;
-  const params = new URLSearchParams(location.hash.slice(1));
-  const j = KRAnnualLeaveCalc.parseISODate(params.get('join'));
-  const r = KRAnnualLeaveCalc.parseISODate(params.get('ref'));
+  const parsed = CalculatorKit.parseStrictScenarioHash(
+    location.hash,
+    ['v', 'join', 'ref', 'basis', 'fy', 'joinDate', 'refDate', 'fiscalStartMonth']
+  );
+  if (parsed.status !== 'valid') return;
+  const params = parsed.params;
+  const j = KRAnnualLeaveCalc.parseISODate(params.joinDate || params.join);
+  const r = KRAnnualLeaveCalc.parseISODate(params.refDate || params.ref);
   if (j) state.joinDate = KRAnnualLeaveCalc.formatISO(j);
   if (r) state.refDate = KRAnnualLeaveCalc.formatISO(r);
-  if (params.get('basis') === 'fiscal') state.basis = 'fiscal';
-  if (['1', '3', '4'].includes(params.get('fy'))) state.fiscalStartMonth = params.get('fy');
+  if (params.basis === 'fiscal' || params.basis === 'join') state.basis = params.basis;
+  const fy = params.fiscalStartMonth || params.fy;
+  if (['1', '3', '4'].includes(fy)) state.fiscalStartMonth = fy;
 }
 
 // Global escape hatch for unexpected runtime errors
@@ -496,3 +588,26 @@ loadSavedState();
 applyHashParams();
 syncInputsFromState();
 translate();
+
+async function copyWithSelection(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch { /* Try the selected text below. */ }
+  const field = document.createElement('textarea');
+  const focus = document.activeElement;
+  field.value = text;
+  field.readOnly = true;
+  field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  try {
+    (document.querySelector('dialog:modal') || document.body).append(field);
+    field.focus({ preventScroll: true });
+    field.select();
+    if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+  } finally {
+    field.remove();
+    focus?.focus({ preventScroll: true });
+  }
+}

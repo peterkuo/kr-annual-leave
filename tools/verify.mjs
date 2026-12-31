@@ -98,6 +98,81 @@ test('Korean Labor Standards Act Art. 60 statutory rules and join-date vs fiscal
   });
   assert.equal(invalidOrder.valid, false);
   assert.equal(invalidOrder.error, 'refBeforeJoin');
+
+  // Guard: negative, >365, excess-precision, or non-numeric usedDays retract cleanly (KR-ANNUAL-LEAVE-P2-001)
+  for (const badUsed of ['-1', '365.1', '1.25', 'abc', NaN]) {
+    const r = calc.calculateLeave({ joinDate: '2025-01-01', refDate: '2026-01-01', usedDays: badUsed, dailyWage: '100000' });
+    assert.equal(r.valid, false, 'usedDays=' + badUsed);
+    assert.equal(r.error, 'invalidUsedDays');
+    assert.equal(r.actionsAllowed, false);
+  }
+
+  // Guard: negative or fractional dailyWage retracts cleanly; grouped KRW accepted
+  for (const badWage of ['-100', '100.5', 'xyz', NaN]) {
+    const r = calc.calculateLeave({ joinDate: '2025-01-01', refDate: '2026-01-01', usedDays: '0', dailyWage: badWage });
+    assert.equal(r.valid, false, 'dailyWage=' + badWage);
+    assert.equal(r.error, 'invalidDailyWage');
+  }
+  const groupedWage = calc.calculateLeave({ joinDate: '2025-01-01', refDate: '2026-01-01', usedDays: '3.5', dailyWage: '120,000' });
+  assert.equal(groupedWage.valid, true);
+  assert.equal(groupedWage.cashOutKRW, 1380000);
+
+  // LAW-SPEC Art. 60(2) attendance rate < 80% vs >= 80% threshold
+  const lowAtt = calc.calculateLeave({
+    joinDate: '2023-01-01',
+    refDate: '2026-01-01',
+    attendanceRatePct: '79.9',
+    lowAttendanceFullMonths: '6',
+    dailyWage: '100000'
+  });
+  assert.equal(lowAtt.valid, true);
+  assert.equal(lowAtt.join.attendanceMet, false);
+  assert.equal(lowAtt.join.currentCycleDays, 6);
+  assert.equal(lowAtt.cashOutKRW, 600000);
+
+  const metAtt = calc.calculateLeave({
+    joinDate: '2023-01-01',
+    refDate: '2026-01-01',
+    attendanceRatePct: '80.0',
+    lowAttendanceFullMonths: '6',
+    dailyWage: '100000'
+  });
+  assert.equal(metAtt.valid, true);
+  assert.equal(metAtt.join.attendanceMet, true);
+  assert.equal(metAtt.join.currentCycleDays, 16);
+
+  // LAW_META matches descriptor and reviewDue checks Asia/Seoul date accurately
+  const desc = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  assert.equal(calc.LAW_META.region, desc.LAW_META.region);
+  assert.equal(calc.LAW_META.reviewDue, desc.LAW_META.reviewDue);
+  assert.equal(calc.LAW_META.effectiveFrom, desc.LAW_META.effectiveFrom);
+  assert.equal(calc.LAW_META.officialUrl, desc.LAW_META.officialUrl);
+  assert.equal(calc.checkReviewDue(new Date('2027-01-01T00:00:00+09:00')).due, false);
+  assert.equal(calc.checkReviewDue(new Date('2027-01-02T00:00:00+09:00')).due, true);
+});
+
+test('legacy #fragment and calculator-kit v1 #fragment hash formats stay compatible', () => {
+  const kit = require('../calc-kit.js');
+  const legacyHash = kit.parseStrictScenarioHash(
+    '#join=2024-07-01&ref=2026-12-26&basis=fiscal&fy=3',
+    ['v', 'join', 'ref', 'basis', 'fy', 'joinDate', 'refDate', 'fiscalStartMonth']
+  );
+  assert.equal(legacyHash.status, 'valid');
+  assert.equal(legacyHash.params.join, '2024-07-01');
+  assert.equal(legacyHash.params.fy, '3');
+
+  const v1Hash = kit.parseStrictScenarioHash(
+    '#v=1&joinDate=2025-01-01&refDate=2026-01-01&basis=join&fiscalStartMonth=1',
+    ['v', 'join', 'ref', 'basis', 'fy', 'joinDate', 'refDate', 'fiscalStartMonth']
+  );
+  assert.equal(v1Hash.status, 'valid');
+  assert.equal(v1Hash.params.joinDate, '2025-01-01');
+
+  const badHash = kit.parseStrictScenarioHash(
+    '#?join=2025-01-01&&evil=1',
+    ['v', 'join', 'ref', 'basis', 'fy', 'joinDate', 'refDate', 'fiscalStartMonth']
+  );
+  assert.equal(badHash.status, 'invalid');
 });
 
 test('manual update instructions require a visible update control', () => {
@@ -131,7 +206,7 @@ test('one portable file with same version and full license', () => {
   assert.ok(html.includes(read('version.js').trim()));
   const stripped = html
     .replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '')
-    .replace(/<a id="moreAppsLink" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer" data-text="moreApps">[^<]*<\/a>/g, '');
+    .replace(/<a id="moreApps" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer" data-text="moreApps">[^<]*<\/a>/g, '');
   assert.doesNotMatch(stripped, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;lang=en"/);
   assert.doesNotMatch(read('style.css'), /@import\b|url\(/i);

@@ -86,3 +86,42 @@ node ..\webapp-kit\tools\catalog.mjs --add kr-annual-leave "Korea Annual Leave C
 - **公關佇列**：已透過 `publish-app.mjs kr-annual-leave --sync --queue` 投遞至 `webApps` 待合批收錄。
 
 - 2026-12-27 (v002): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
+
+## v003 本機候選增量
+
+phase6 wave5 KR-ANNUAL-LEAVE-P2-001 負假日留在欄位卻以零計算 local_candidate。Chrome 網頁、離線與邊界恢復證據見 _codex-review/lifecycle-20261229/phase6/wave5/T4/kr-annual-leave.json。保留既有工作，未提交、發布或獨立驗收。
+
+## 本機交接
+
+phase9 T4 v003 本機靜態增量。0 錯誤、10 警告 → 0 錯誤、2 警告。LAW_META、複核期限缺完整適用起訖、原始複核日及官方依據，兩項保留待查。 Chrome 桌機與手機尺寸、網頁與離線證據見 _codex-review/lifecycle-20261229/phase9/T4/kr-annual-leave.json。未提交、發布或獨立驗收。
+
+
+## 本機封存相容補驗 v003（未提交、未發布）
+只在檢查 v002 時辨認原目錄連結，封存內容保留舊標記。現版需唯一 moreApps。證據見工作區 _codex-review/lifecycle-20261229/phase9/cross-archive/kr-annual-leave/evidence.json。
+
+## A 軌 `calculator-kit` 同位取代紀錄（v003，2027-01-01）
+
+- **進版狀態**：保留既有未提交 v003 增量（`data-region="KR"`、`#moreApps`、`tools/history.mjs` v002 相容、`copyWithSelection`、`usedDays` 負數防護），完成 `calculator-kit` v1.1.0 同位取代（基準 `origin/main` `94c47bd` / `v002`，本機前驅 `70bcce4` / `v003` 候選）。
+- **R0 雙核確認**：`node tools/check-law-spec.mjs kr-annual-leave --require-r0-verified` → PASS（`R0-VERIFIED`，2 官方來源、5 獨立手算、2 雙核紀錄）。
+- **Parity Matrix（零功能閹割）**：
+| ID | 既有功能／規格 | 狀態 | 驗證依據 |
+| --- | --- | --- | --- |
+| KR-01 | 勤勞基準法第 60 條法定年假（未滿 1 年每月 1 日上限 11 日、滿 1 年 15 日不扣抵、第 3 年起每 2 年 +1 日上限 25 日） | `preserved` | DAG 閉式 O(1) 整數運算＋10 組獨立 Oracle＋2,036 組對拍 |
+| KR-02 | 純 UTC 年資計算與閏年 2/29 錨點 | `corrected` | 抓出並修正舊版 5 筆 2/29 雙重截齊少算 1 日 Bug（`tenure.days` 改單步錨點） |
+| KR-03 | 會計年度基準比例（1/3/4 月起算）與退職差額提示 | `preserved` | `effectiveDenominator`（`daysInF0` 禁 0 補 1）＋366 天閏年全掃描 |
+| KR-04 | 已使用天數 ±0.5 與嚴格 `0..365` / 1 位小數驗證 | `improved` | 修正 `KR-ANNUAL-LEAVE-P2-001` 負數歸零；取消隱藏整張 `.hero-card`，改為全欄位撤回 `—`、紅框提示、`#shareBtn` 禁用且零 CLS |
+| KR-05 | KRW 未休津貼＋時薪／月薪(÷209)折算工具 | `preserved` | BigInt `HALF_UP` 零浮點漂移＋`<details id="wageHelper">` |
+| KR-06 | 入職日 vs 會計年度年度明細表 | `preserved` | `<details id="schedulePanel">` 同步由新引擎供數 |
+| KR-07 | 複製摘要（`navigator.share` + `copyWithSelection`）、載入範例、重置＋Top Layer 4 秒 Undo | `improved` | `#toastUndo` 熱區補齊 `44×44px`；韓文 Toast `word-break: keep-all` |
+| KR-08 | `kr-annual-leave.state.v1` 無損續用與 `#fragment` 相容 | `preserved` | 前向相容預設值遷移＋回退演練 PASS＋同時相容舊 `#join=&ref=&basis=&fy=` 與新 `#v=1&joinDate=...` |
+| KR-09 | `(A)` 類 `ko`/`en` 雙語、`#language` 與 `#moreApps` 置入「？」、SW 離線、`offline.html`、`history/` | `preserved` | `sw.js` 補收 `calc-kit.js`/`calc-descriptor.js`；`offline.html` 通過白名單與 `fixedHTML` |
+| KR-10 | 標準 `LAW_META`、`reviewDue` 低調黃條與 `<80%` 出勤率分支（`LAW-SPEC.md` 3.3） | `improved` | 黃條不鎖試算（維持 `reviewDue: 2027-01-01` 不擅改）；低頻 `<80%` 參數收折於 `<details id="attendancePanel">`（R203） |
+- **驗證結果（全綠）**：
+  - 三方對拍（舊引擎 × `calculator-kit` × 獨立 Oracle，種子 `20270101`，含 2024 閏年 366 天全掃描＋1,650 隨機跨 0–45 年＋邊界＋歷史缺陷）：**2,036 組，0 退步、0 未決差異、0 不變量失敗，抓出 6 筆舊版缺陷修正**（1 筆負 `usedDays`＋5 筆 2/29 雙重截齊 `tenure.days`），不變量檢查 8,144 次。
+  - 突變測試：`M01–M13` **13/13** 攔截（`M14` 僅檢查 `inverses` 探針，本案無反推需求；已投遞共通規範改善提案）。
+  - 遷移與回退演練：升級→修改→回退→舊版新增→再升級 **PASS**，損毀 JSON 保留原檔（`invalid-v1-preserved`）。
+  - `node --test tools/verify.mjs`：**19/19 PASS**
+  - `node tools/verify-calc-app.mjs kr-annual-leave --require-law-spec --smoke`：**ok: true**（`oracleCount: 10`、`r230Checks: 7`、`stability-lint --strict` **0 error / 0 warn**、`stability-smoke` **8/8 gates**）
+  - 註：App 本身 `tools/smoke.mjs` 因本機未在專案內安裝 `playwright` 無法直跑，已改用共用庫 Chrome CDP 腳本（通過 `check-browser-policy.mjs`）實測雙端、`file://offline.html`、低出勤 `<80%`、負值撤回、Undo 與舊 `#fragment` 全過。
+- **評審團 2.1 自評截圖驗收（桌機 `1280×800`＋手機 `390×844`）**：**93 / 100**（0 P0/P1；桌機 `hdrH=44`、`shRatio=1.15` 一屏含 Cash-Out Basis 與 Fiscal Start 無裁切；手機 `hdrH=50`、`shRatio=1.52`、三主鍵單排零溢位、全數按鈕 ≥44px；R203 最短路徑成立）。
+- **發布紀錄**：待本輪 commit/push 與 `publish-app.mjs kr-annual-leave --sync --queue` 寫回後補齊。
